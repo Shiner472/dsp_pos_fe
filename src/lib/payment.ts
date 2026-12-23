@@ -1,0 +1,74 @@
+import type { CartItem, PaymentLine, Tender, TenderMethod } from '../types'
+
+export const MAX_PAYMENT_LINES = 5
+
+export const cartTotal = (items: Pick<CartItem, 'price' | 'qty'>[]) =>
+  items.reduce((sum, item) => sum + item.price * item.qty, 0)
+
+export const cartQty = (items: Pick<CartItem, 'qty'>[]) =>
+  items.reduce((sum, item) => sum + item.qty, 0)
+
+type Amounts = Pick<PaymentLine, 'amount' | 'status'>[]
+
+export const allocatedAmount = (lines: Pick<PaymentLine, 'amount'>[]) =>
+  lines.reduce((sum, line) => sum + line.amount, 0)
+
+export const paidAmount = (lines: Amounts) =>
+  allocatedAmount(lines.filter((line) => line.status === 'OK'))
+
+export const changeOf = (line: Pick<Tender, 'method' | 'amount' | 'given'>) =>
+  line.method === 'cash' ? Math.max(0, line.given - line.amount) : 0
+
+export const createLine = (id: number, amount: number): PaymentLine => ({
+  id,
+  method: 'cash',
+  amount,
+  given: amount,
+  status: 'EDIT',
+  at: null,
+  staticQr: false,
+  pendingReconcile: false,
+  amountEdited: false,
+  givenEdited: false,
+})
+
+/** Thêm dòng cho phần chưa chia; trả về nguyên mảng cũ nếu không thêm được */
+export function addLine(lines: PaymentLine[], total: number) {
+  const rest = total - allocatedAmount(lines)
+  if (rest <= 0 || lines.length >= MAX_PAYMENT_LINES) return lines
+  const nextId = Math.max(0, ...lines.map((line) => line.id)) + 1
+  return [...lines, createLine(nextId, rest)]
+}
+
+/** Khi tổng đơn đổi: các dòng nhân viên chưa tự sửa số tiền sẽ tự chia lại */
+export function rebalance(lines: PaymentLine[], total: number) {
+  const isFixed = (line: PaymentLine) => line.status !== 'EDIT' || line.amountEdited
+  let rest = total - allocatedAmount(lines.filter(isFixed))
+  return lines.map((line) => {
+    if (isFixed(line)) return line
+    const amount = Math.max(0, rest)
+    rest -= amount
+    return { ...line, amount, given: line.givenEdited ? line.given : amount }
+  })
+}
+
+/** Lý do dòng chưa xác nhận được, null là hợp lệ */
+export function lineError(line: PaymentLine, lines: PaymentLine[], total: number) {
+  if (line.amount <= 0) return 'Nhập số tiền'
+  const over = allocatedAmount(lines) - total
+  if (over > 0) return 'over'
+  if (line.method === 'cash' && line.given < line.amount) return 'Khách đưa thiếu'
+  return null
+}
+
+export const isFullyPaid = (lines: PaymentLine[], total: number) =>
+  total > 0 && paidAmount(lines) === total
+
+export const methodLabel = (method: TenderMethod, staticQr = false) =>
+  method === 'cash' ? 'Tiền mặt' : method === 'card' ? 'Thẻ / Ví' : staticQr ? 'QR tĩnh' : 'VietQR'
+
+export const tendersLabel = (tenders: Tender[]) => {
+  const used = tenders.filter((tender) => tender.amount !== 0)
+  const list = used.length ? used : tenders
+  return list.length > 1 ? 'Nhiều hình thức' : methodLabel(list[0].method, list[0].staticQr)
+}
