@@ -22,7 +22,6 @@ function PaidToast() {
               {notice.byBank ? 'Ngân hàng báo tiền đã vào tài khoản' : 'Đã xác nhận nhận tiền · chờ đối soát'}
             </div>
             <div className="text-[13px] text-muted">
-              {notice.orderId && `Đơn #${notice.orderId} · `}
               {formatTime(notice.at)}
             </div>
           </div>

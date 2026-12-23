@@ -52,6 +52,21 @@ export function rebalance(lines: PaymentLine[], total: number) {
   })
 }
 
+/** Trả lại tiền thừa: trừ vào các lần thu tiền mặt, lần thu sau trừ trước */
+export function refundCash(lines: PaymentLine[], excess: number) {
+  let rest = excess
+  return [...lines]
+    .reverse()
+    .map((line) => {
+      if (rest <= 0 || line.status !== 'OK' || line.method !== 'cash') return line
+      const back = Math.min(rest, line.amount)
+      rest -= back
+      return { ...line, amount: line.amount - back }
+    })
+    .reverse()
+    .filter((line) => line.amount > 0)
+}
+
 /** Lý do dòng chưa xác nhận được, null là hợp lệ */
 export function lineError(line: PaymentLine, lines: PaymentLine[], total: number) {
   if (line.amount <= 0) return 'Nhập số tiền'

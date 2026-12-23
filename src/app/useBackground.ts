@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { cartQty, cartTotal } from '../lib/payment'
+import { cartQty, cartTotal, isFullyPaid } from '../lib/payment'
 import { getCounter } from '../services/catalog'
 import { publishSnapshot, watchDisplay, type DisplaySnapshot } from '../services/display'
 import { qrPayload } from '../services/payment'
@@ -21,7 +21,7 @@ function snapshot(): DisplaySnapshot {
   const wait = payment?.lines.find((line) => line.method === 'qr' && line.status === 'WAIT')
   const total = cartTotal(items)
   return {
-    phase: payment?.orderId ? 'done' : payment ? 'payment' : items.length ? 'order' : 'idle',
+    phase: payment && isFullyPaid(payment.lines, total) ? 'done' : payment ? 'payment' : items.length ? 'order' : 'idle',
     counterName: getCounter(useTerminalStore.getState().counterId)?.name ?? '',
     shiftOpen,
     online: useUiStore.getState().online,
@@ -56,9 +56,6 @@ function snapshot(): DisplaySnapshot {
 /** Việc chạy nền của màn nhân viên: mạng, đồng bộ, màn khách, tự khóa */
 export function useBackground() {
   useEffect(() => {
-    // Trang bị tải lại đúng lúc vừa thu đủ tiền mà chưa kịp ghi đơn
-    useSellStore.getState().finalize()
-
     const syncTimer = setInterval(() => void flushQueue(), 60_000)
     let queued = useOrderStore.getState().queue.length
     const stopQueue = useOrderStore.subscribe(({ queue }) => {

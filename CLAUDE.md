@@ -180,8 +180,10 @@ Chọn quầy mặc định (lần đầu) → Đăng nhập PIN → Mở ca →
 - Trạng thái dòng: `EDIT → WAIT → OK`. Tiền mặt chuyển thẳng sang `OK`. Dòng `WAIT` có thể quay lại sửa.
 - Tiền mặt có "Khách đưa" và "Thối"; đưa thiếu thì không xác nhận được.
 - VietQR hiện mã trên cả hai màn hình, hoàn tất khi ngân hàng báo nhận tiền.
-- Đã có dòng `OK` thì khóa sửa vé và Hủy đơn. Dòng `OK` không xóa được.
-- Thu đủ thì tự ghi đơn, **đúng một lần**, kể cả khi bấm lặp hoặc tải lại trang. "Lưu vé & In bill" chỉ in và mở đơn mới.
+- Đã có dòng `OK` thì khóa giỏ và Hủy đơn, giỏ hiện "Đã thu tạm". Bấm "Thêm / Đổi vé" mới thêm, bớt, đổi vé được, "Xong sửa vé" để thu tiếp. Đang có dòng `WAIT` thì không sửa được. Dòng `OK` không xóa được.
+- Sau khi thu, vùng tổng tiền hiện: Tổng tiền mới, Đã thu trước đó (tách theo hình thức), Cần thu thêm hoặc Cần trả lại khách.
+- Chỉ trả lại bằng tiền mặt (`refundCash`): đơn mới không được thấp hơn số đã thu qua VietQR, Thẻ / Ví. Nhân viên bấm xác nhận đã trả thì dòng tiền mặt giảm đúng phần đó và ghi nhật ký, báo cáo ca theo số thực thu.
+- Chỉ ghi đơn khi đã thu đủ và bấm "Hoàn tất & In vé", **đúng một lần** (`recordSale` chống trùng), rồi in và mở đơn mới. Trước đó vẫn sửa vé được. Tiền thu tạm chưa vào báo cáo, còn đơn dở thì không chốt ca được.
 - Giá tự đổi khi giỏ đang mở: tính lại giỏ và báo "Giá đã thay đổi". Đơn đang chờ thanh toán giữ giá cũ.
 
 ### Màn hình khách

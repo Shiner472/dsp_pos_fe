@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icon'
 import { Note } from '../../components/Note'
 import { useSwipeLeft } from '../../hooks/useSwipeLeft'
 import { formatMoney } from '../../lib/money'
+import { paidAmount } from '../../lib/payment'
 import { isCartLocked, useSellStore } from '../../stores/sell'
 import type { CartItem } from '../../types'
 import { PaymentPanel } from './PaymentPanel'
@@ -11,6 +12,7 @@ import { PriceDialog } from './PriceDialog'
 export function OrderPane() {
   const { items, priceChanged, dismissPriceChange } = useSellStore()
   const locked = useSellStore(isCartLocked)
+  const paid = useSellStore((state) => paidAmount(state.payment?.lines ?? []))
   const [pricing, setPricing] = useState<CartItem | null>(null)
   return (
     <aside
@@ -29,6 +31,11 @@ export function OrderPane() {
             </button>
           </Note>
         </div>
+      )}
+      {paid > 0 && (
+        <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[14px] font-extrabold text-amber-900">
+          Đã thu tạm: <span className="tabular-nums">{formatMoney(paid)}</span>
+        </p>
       )}
       <div className="min-h-[104px] flex-1 overflow-y-auto">
         {items.length === 0 ? (

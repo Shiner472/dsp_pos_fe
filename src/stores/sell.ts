@@ -2,15 +2,20 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
   addLine,
+  allocatedAmount,
   cartTotal,
   createLine,
   isFullyPaid,
   lineError,
+  paidAmount,
   rebalance,
+  refundCash,
 } from '../lib/payment'
+import { formatMoney } from '../lib/money'
 import { newId } from '../lib/id'
 import { getCounter } from '../services/catalog'
 import type { CartItem, ExchangeDraft, PaymentLine, Product } from '../types'
+import { audit } from './audit'
 import { useOrderStore } from './orders'
 import { useSessionStore } from './session'
 import { useShiftStore } from './shift'
@@ -29,6 +34,11 @@ interface SellState {
   payment: Payment | null
   exchange: ExchangeDraft | null
   priceChanged: boolean
+  /** Đang mở khóa giỏ để thêm, đổi vé khi đã thu một phần tiền */
+  adjusting: boolean
+  startAdjust: () => void
+  /** Đóng sửa vé; phần thu dư (chỉ tiền mặt) coi như đã trả lại khách */
+  endAdjust: () => void
   addProduct: (product: Product) => void
   setQty: (productId: string, qty: number) => void
   overridePrice: (productId: string, price: number) => void
@@ -42,19 +52,21 @@ interface SellState {
   confirmLine: (id: number, staticQr?: boolean) => void
   editLine: (id: number) => void
   settleLine: (id: number, result: Pick<PaymentLine, 'pendingReconcile' | 'approvalCode'>) => void
-  /** Ghi đơn nếu đã thu đủ. Gọi lặp hoặc sau khi tải lại trang vẫn chỉ ra một đơn. */
+  /** Ghi đơn khi bấm Hoàn tất & In vé và đã thu đủ. Gọi lặp vẫn chỉ ra một đơn. */
   finalize: () => void
   startExchange: (exchange: ExchangeDraft) => void
   reset: () => void
 }
-import { showPaidNotice } from './ui'
+import { showPaidNotice, toast } from './ui'
 
-const empty = { items: [], payment: null, exchange: null, priceChanged: false }
+const empty = { items: [], payment: null, exchange: null, priceChanged: false, adjusting: false }
 
-/** Đang chờ khách trả hoặc đã thu một phần: không sửa vé được */
-export const isCartLocked = (state: Pick<SellState, 'payment'>) =>
+/** Đang chờ khách trả thì khóa giỏ; đã thu tiền thì phải bấm Thêm / Đổi vé mới sửa được */
+export const isCartLocked = (state: Pick<SellState, 'payment' | 'adjusting'>) =>
   !!state.payment &&
-  (state.payment.orderId !== null || state.payment.lines.some((line) => line.status !== 'EDIT'))
+  (state.payment.orderId !== null ||
+    state.payment.lines.some((line) => line.status === 'WAIT') ||
+    (!state.adjusting && state.payment.lines.some((line) => line.status === 'OK')))
 
 export const hasPaidLine = (state: Pick<SellState, 'payment'>) =>
   !!state.payment?.lines.some((line) => line.status === 'OK')
@@ -62,14 +74,26 @@ export const hasPaidLine = (state: Pick<SellState, 'payment'>) =>
 export const useSellStore = create<SellState>()(
   persist(
     (set, get) => {
-      const setItems = (items: CartItem[]) =>
-        set(({ payment }) => ({
-          items,
-          payment:
-            payment && items.length
-              ? { ...payment, lines: rebalance(payment.lines, cartTotal(items)) }
-              : null,
-        }))
+      const setItems = (items: CartItem[]) => {
+        const { payment } = get()
+        const total = cartTotal(items)
+        const paid = payment?.lines.filter((line) => line.status === 'OK') ?? []
+        // Tiền đã vào ngân hàng không trả lại bằng tiền mặt tại quầy
+        const banked = allocatedAmount(paid.filter((line) => line.method !== 'cash'))
+        if (total < banked) {
+          toast(`Đã thu ${formatMoney(banked)} qua VietQR/Thẻ, đơn không được thấp hơn`, 'error')
+          return
+        }
+        if (!payment || (!items.length && !paid.length)) {
+          set({ items, payment: null })
+          return
+        }
+        // Dòng chưa thu không còn gì để thu thì bỏ
+        const lines = rebalance(payment.lines, total).filter(
+          (line) => line.status === 'OK' || line.amount > 0 || line.amountEdited,
+        )
+        set({ items, payment: lines.length ? { ...payment, lines } : null })
+      }
       const setLines = (map: (lines: PaymentLine[]) => PaymentLine[]) =>
         set(({ payment }) => {
           if (!payment || payment.orderId) return {}
@@ -139,6 +163,19 @@ export const useSellStore = create<SellState>()(
           })
         },
         dismissPriceChange: () => set({ priceChanged: false }),
+        startAdjust: () => set({ adjusting: true }),
+        endAdjust: () => {
+          const { items, payment } = get()
+          if (!payment) return set({ adjusting: false })
+          const excess = paidAmount(payment.lines) - cartTotal(items)
+          if (excess <= 0) return set({ adjusting: false })
+          audit('Trả lại tiền khi sửa vé', `Trả khách ${formatMoney(excess)} tiền mặt`)
+          const lines = refundCash(payment.lines, excess)
+          set({
+            adjusting: false,
+            payment: items.length && lines.length ? { ...payment, lines } : null,
+          })
+        },
 
         pay: () => {
           const { items, payment } = get()
@@ -162,10 +199,9 @@ export const useSellStore = create<SellState>()(
           const lines = get().payment?.lines ?? []
           if (line?.status !== 'EDIT' || lineError(line, lines, cartTotal(get().items))) return
           const at = new Date().toISOString()
-          if (line.method === 'cash') {
-            patchLine(id, { status: 'OK', at })
-            get().finalize()
-          } else {
+          set({ adjusting: false })
+          if (line.method === 'cash') patchLine(id, { status: 'OK', at })
+          else {
             patchLine(id, {
               status: 'WAIT',
               at,
@@ -182,12 +218,10 @@ export const useSellStore = create<SellState>()(
           if (line?.status !== 'WAIT') return
           const at = new Date().toISOString()
           patchLine(id, { ...result, status: 'OK', at })
-          get().finalize()
           if (line.method === 'qr') {
             showPaidNotice({
               amount: line.amount,
               byBank: !result.pendingReconcile,
-              orderId: get().payment?.orderId ?? null,
               at,
             })
           }

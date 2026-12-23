@@ -6,8 +6,6 @@ export interface PaidNotice {
   amount: number
   /** false: nhân viên tự xác nhận, khoản này chờ đối soát */
   byBank: boolean
-  /** Mã đơn khi đã thu đủ */
-  orderId: string | null
   at: string
 }
 

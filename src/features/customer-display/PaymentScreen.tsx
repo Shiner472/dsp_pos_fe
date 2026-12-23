@@ -19,6 +19,7 @@ export function PaymentScreen({ data }: { data: DisplaySnapshot }) {
 
   const paid = paidAmount(data.payments)
   const due = Math.max(0, data.total - paid)
+  const excess = Math.max(0, paid - data.total)
   const card = data.payments.find((line) => line.method === 'card' && line.status === 'WAIT')
   return (
     <div className="flex h-full">
@@ -102,11 +103,11 @@ export function PaymentScreen({ data }: { data: DisplaySnapshot }) {
           <span className="text-brand tabular-nums">{formatMoney(paid)}</span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[19px] font-bold">
-          <span>Còn lại</span>
+          <span>{excess ? 'Trả lại quý khách' : 'Còn lại'}</span>
           <span
-            className={`text-[26px] font-black tabular-nums ${due ? 'text-amber-800' : 'text-brand'}`}
+            className={`text-[26px] font-black tabular-nums ${due || excess ? 'text-amber-800' : 'text-brand'}`}
           >
-            {formatMoney(due)}
+            {formatMoney(excess || due)}
           </span>
         </div>
 
