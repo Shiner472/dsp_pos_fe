@@ -34,11 +34,8 @@ interface SellState {
   payment: Payment | null
   exchange: ExchangeDraft | null
   priceChanged: boolean
-  /** Đang mở khóa giỏ để thêm, đổi vé khi đã thu một phần tiền */
-  adjusting: boolean
-  startAdjust: () => void
-  /** Đóng sửa vé; phần thu dư (chỉ tiền mặt) coi như đã trả lại khách */
-  endAdjust: () => void
+  /** Đơn mới thấp hơn số đã thu: xác nhận đã trả phần dư bằng tiền mặt */
+  confirmRefund: () => void
   addProduct: (product: Product) => void
   setQty: (productId: string, qty: number) => void
   overridePrice: (productId: string, price: number) => void
@@ -59,14 +56,12 @@ interface SellState {
 }
 import { showPaidNotice, toast } from './ui'
 
-const empty = { items: [], payment: null, exchange: null, priceChanged: false, adjusting: false }
+const empty = { items: [], payment: null, exchange: null, priceChanged: false }
 
-/** Đang chờ khách trả thì khóa giỏ; đã thu tiền thì phải bấm Thêm / Đổi vé mới sửa được */
-export const isCartLocked = (state: Pick<SellState, 'payment' | 'adjusting'>) =>
+/** Chỉ khóa giỏ khi đang chờ khách trả; đã thu một phần vẫn thêm, đổi vé được */
+export const isCartLocked = (state: Pick<SellState, 'payment'>) =>
   !!state.payment &&
-  (state.payment.orderId !== null ||
-    state.payment.lines.some((line) => line.status === 'WAIT') ||
-    (!state.adjusting && state.payment.lines.some((line) => line.status === 'OK')))
+  (state.payment.orderId !== null || state.payment.lines.some((line) => line.status === 'WAIT'))
 
 export const hasPaidLine = (state: Pick<SellState, 'payment'>) =>
   !!state.payment?.lines.some((line) => line.status === 'OK')
@@ -163,20 +158,15 @@ export const useSellStore = create<SellState>()(
           })
         },
         dismissPriceChange: () => set({ priceChanged: false }),
-        startAdjust: () => set({ adjusting: true }),
-        endAdjust: () => {
+        confirmRefund: () => {
           const { items, payment } = get()
-          if (!payment) return set({ adjusting: false })
+          if (!payment) return
           const excess = paidAmount(payment.lines) - cartTotal(items)
-          if (excess <= 0) return set({ adjusting: false })
+          if (excess <= 0) return
           audit('Trả lại tiền khi sửa vé', `Trả khách ${formatMoney(excess)} tiền mặt`)
           const lines = refundCash(payment.lines, excess)
-          set({
-            adjusting: false,
-            payment: items.length && lines.length ? { ...payment, lines } : null,
-          })
+          set({ payment: items.length && lines.length ? { ...payment, lines } : null })
         },
-
         pay: () => {
           const { items, payment } = get()
           const total = cartTotal(items)
@@ -199,7 +189,6 @@ export const useSellStore = create<SellState>()(
           const lines = get().payment?.lines ?? []
           if (line?.status !== 'EDIT' || lineError(line, lines, cartTotal(get().items))) return
           const at = new Date().toISOString()
-          set({ adjusting: false })
           if (line.method === 'cash') patchLine(id, { status: 'OK', at })
           else {
             patchLine(id, {

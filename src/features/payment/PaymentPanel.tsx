@@ -22,8 +22,7 @@ import { PaymentRow } from './PaymentRow'
 const HEADINGS = ['#', 'Số tiền', 'Hình thức', 'Khách đưa', 'Thối', 'Xác nhận', 'X']
 
 export function PaymentPanel() {
-  const { items, payment, exchange, pay, reset, adjusting, startAdjust, endAdjust } =
-    useSellStore()
+  const { items, payment, exchange, pay, reset, confirmRefund } = useSellStore()
   const partlyPaid = useSellStore(hasPaidLine)
   const { faulty, faultAccepted } = usePrintStore()
   const [askPrinter, setAskPrinter] = useState(false)
@@ -35,9 +34,8 @@ export function PaymentPanel() {
   const paid = paidAmount(lines)
   const full = lines.length >= MAX_PAYMENT_LINES
   const excess = paid - total
-  const waiting = lines.some((line) => line.status === 'WAIT')
-  const ready = !!payment && !adjusting && isFullyPaid(lines, total)
-  const canPay = total > 0 && !adjusting && (!payment || (allocated < total && !full))
+  const ready = !!payment && isFullyPaid(lines, total)
+  const canPay = total > 0 && (!payment || (allocated < total && !full))
 
   const startPay = () => {
     if (faulty && !faultAccepted) setAskPrinter(true)
@@ -64,12 +62,14 @@ export function PaymentPanel() {
           </button>
         </Note>
       )}
-      <SumRow label={`Tạm tính (${qty} vé)`}>
-        <span className="tabular-nums">{formatMoney(total)}</span>
-      </SumRow>
+      {paid === 0 && (
+        <SumRow label={`Tạm tính (${qty} vé)`}>
+          <span className="tabular-nums">{formatMoney(total)}</span>
+        </SumRow>
+      )}
       <div className="mt-1 flex items-end justify-between">
         <b className="text-[13px] text-muted">
-          {paid > 0 ? 'TỔNG TIỀN MỚI' : 'TỔNG THANH TOÁN'}
+          {paid > 0 ? `TỔNG TIỀN MỚI (${qty} vé)` : 'TỔNG THANH TOÁN'}
         </b>
         <span className="text-[32px] leading-none font-extrabold text-brand tabular-nums">
           {formatMoney(total)}
@@ -169,7 +169,7 @@ export function PaymentPanel() {
                 </button>
               </div>
             </Note>
-          ) : (
+          ) : excess > 0 ? null : (
             <button
               type="button"
               disabled={!canPay}
@@ -180,48 +180,29 @@ export function PaymentPanel() {
               {payment ? 'THANH TOÁN · THÊM DÒNG' : 'THANH TOÁN'}
             </button>
           )}
-          {partlyPaid && !adjusting && <AdjustButton disabled={waiting} onClick={startAdjust} />}
-          {adjusting && (
+          {excess > 0 && (
             <button
               type="button"
-              onClick={endAdjust}
+              onClick={confirmRefund}
               className="btn btn-brand mt-1.5 h-12 w-full shrink-0"
             >
-              {excess > 0 ? `Đã trả lại khách ${formatMoney(excess)}` : 'Xong sửa vé'}
+              Đã trả lại khách {formatMoney(excess)}
             </button>
           )}
-          <button
-            type="button"
-            disabled={(!items.length && !exchange) || partlyPaid}
-            onClick={cancel}
-            className="btn btn-danger mt-1.5 w-full shrink-0"
-          >
-            Hủy đơn
-          </button>
-          {partlyPaid && (
-            <p className="mt-1 text-[12px] text-muted">
-              {adjusting
-                ? 'Thêm, bớt hoặc đổi vé. Số tiền đã thu được giữ nguyên.'
-                : 'Đã thu một phần nên không hủy đơn được.'}
-            </p>
+          {/* Đã thu tiền thì không hủy đơn được: ẩn nút để nhường chỗ cho đơn hàng */}
+          {!partlyPaid && (
+            <button
+              type="button"
+              disabled={!items.length && !exchange}
+              onClick={cancel}
+              className="btn btn-danger mt-1.5 w-full shrink-0"
+            >
+              Hủy đơn
+            </button>
           )}
         </>
       )}
     </div>
-  )
-}
-
-function AdjustButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="btn btn-plain mt-1.5 w-full shrink-0"
-    >
-      <Icon name="edit" className="size-5" />
-      Thêm / Đổi vé
-    </button>
   )
 }
 
@@ -241,7 +222,7 @@ function paidDetail(lines: PaymentLine[]) {
 
 function Completed({ lines, qty }: { lines: PaymentLine[]; qty: number }) {
   const faulty = usePrintStore((state) => state.faulty)
-  const { reset, exchange, finalize, startAdjust } = useSellStore()
+  const { reset, exchange, finalize } = useSellStore()
   const change = lines.reduce((sum, line) => sum + changeOf(line), 0)
   const finish = () => {
     finalize()
@@ -285,7 +266,6 @@ function Completed({ lines, qty }: { lines: PaymentLine[]; qty: number }) {
         <Icon name="printer" className="size-6" />
         Hoàn tất & In vé
       </button>
-      <AdjustButton onClick={startAdjust} />
     </div>
   )
 }
