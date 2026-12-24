@@ -180,9 +180,11 @@ Chọn quầy mặc định (lần đầu) → Đăng nhập PIN → Mở ca →
 - Trạng thái dòng: `EDIT → WAIT → OK`. Tiền mặt chuyển thẳng sang `OK`. Dòng `WAIT` có thể quay lại sửa.
 - Tiền mặt có "Khách đưa" và "Thối"; đưa thiếu thì không xác nhận được.
 - VietQR hiện mã trên cả hai màn hình, hoàn tất khi ngân hàng báo nhận tiền.
-- Đã có dòng `OK` thì ẩn Hủy đơn, giỏ hiện "Đã thu tạm" và **vẫn mở** để thêm, bớt, đổi vé ngay. Chỉ khóa giỏ khi đang có dòng `WAIT`. Dòng `OK` không xóa được.
+- **Chưa in bill thì thu ngân làm gì cũng được**: giỏ luôn mở (đang chờ QR, thẻ mà đổi vé thì hủy lượt chờ), xóa được cả dòng đã thu, Hủy đơn được cả khi đã thu tiền. Đã thu tạm thì giỏ hiện "Đã thu tạm".
+- Bỏ tiền đã thu (xóa dòng `OK`, hủy đơn) phải bấm "Đã trả khách" (`RefundConfirm`), có ghi nhật ký. VietQR, thẻ hoàn lại đúng đường đã thu.
+- **Đợt thu**: mỗi lần tiền thu vừa đủ tổng đơn thì các lần trả mới gộp thành một đợt, nhớ số vé đợt đó trả cho (`sealBatch`). Xóa một khoản thuộc đợt thì hỏi rồi bỏ cả đợt: mọi khoản của đợt và đúng các vé đó; có nút "Chỉ xóa khoản thu" để đổi cách trả mà giữ vé. Khoản đặt cọc chưa đủ đợt thì chỉ xóa tiền. Bớt vé trong giỏ thì đợt bớt theo; đổi ngang giá thì vé mới thuộc đợt đang dư tiền.
 - Sau khi thu, vùng tổng tiền hiện: Tổng tiền mới, Đã thu trước đó (tách theo hình thức), Cần thu thêm hoặc Cần trả lại khách.
-- Chỉ trả lại bằng tiền mặt (`refundCash`): đơn mới không được thấp hơn số đã thu qua VietQR, Thẻ / Ví. Nhân viên bấm xác nhận đã trả thì dòng tiền mặt giảm đúng phần đó và ghi nhật ký, báo cáo ca theo số thực thu.
+- Đơn mới thấp hơn số đã thu: phần dư nằm trong tiền mặt thì bấm "Đã trả lại khách" (`refundCash`); dư hơn số tiền mặt thì phải xóa dòng VietQR, thẻ rồi thu lại. Báo cáo ca theo số thực thu.
 - Chỉ ghi đơn khi đã thu đủ và bấm "Hoàn tất & In vé", **đúng một lần** (`recordSale` chống trùng), rồi in và mở đơn mới. Trước đó vẫn sửa vé được. Tiền thu tạm chưa vào báo cáo, còn đơn dở thì không chốt ca được.
 - Giá tự đổi khi giỏ đang mở: tính lại giỏ và báo "Giá đã thay đổi". Đơn đang chờ thanh toán giữ giá cũ.
 
@@ -221,7 +223,7 @@ Không hiện thông tin nội bộ trên màn này (PIN, doanh thu, lỗi máy 
 - "Xem bản in" mở bản xem trước (A4, báo cáo hoàn vé A4 ngang), "In báo cáo" in đúng bản đó. "Xuất Excel" cùng cột với bảng.
 
 ### Chọn quầy
-- Quầy đang có người làm ở máy khác hiện **xám, ghi "Đang có người", không bấm được** (cả khi chọn quầy mặc định và đổi quầy). Chưa có máy chủ nên danh sách là dữ liệu mẫu trong `src/data/occupiedCounters.ts`; có API thì sửa `listOccupiedCounterIds` trong `services/catalog.ts`. Quầy của chính máy này vẫn chọn được.
+- Không khóa và không đánh dấu quầy đang có người làm (khi chọn quầy mặc định và đổi quầy). Lưu ý: số thứ tự mã đơn đếm riêng trên từng máy, hai máy cùng một quầy có thể sinh mã đơn trùng nhau; có API thì để máy chủ cấp số.
 - Màu khu Đầm Sen Nước là xanh ngọc (`--color-zone-dsn`) để không trùng màu xám của quầy bận.
 
 ### Viền focus
@@ -232,7 +234,7 @@ Không hiện thông tin nội bộ trên màn này (PIN, doanh thu, lỗi máy 
 
 ### Giao dịch ca
 - Bố cục theo ảnh mẫu người dùng duyệt: tiêu đề "Giao dịch trong ca", ô quét mã vé, "Mở bill", "Nhật ký thao tác (n)", bảng Mã đơn (kèm nhãn Bán/Hoàn/Đổi), Giờ, Khách, Số vé, Thanh toán (tiền mặt ghi Đưa và Thối), Tổng, Trạng thái đồng bộ.
-- Bấm một đơn thì chi tiết hiện ngay trong màn (không phải hộp thoại): nút quay lại, mã đơn và nhãn, nút Hoàn vé, Đổi vé, In lại vé; bảng Tên vé, SL, Đơn giá, Giảm, Thành tiền với Tạm tính và Tổng thanh toán; cột phải Khách hàng, Thanh toán, Hóa đơn VAT.
+- Bấm một đơn thì chi tiết hiện ngay trong màn (không phải hộp thoại): nút quay lại, mã đơn và nhãn, nút Hoàn vé, Đổi vé, In lại vé; bảng Tên vé, SL, Đơn giá, Giảm, Thành tiền với Tạm tính và Tổng thanh toán; cột phải Khách hàng, Thanh toán (không có khối Hóa đơn VAT).
 - Hiện **mọi đơn của khu lưu trên máy**, của mọi người và mọi ca, mới nhất trên cùng. Không thêm nút lọc, cột hay nhãn ngoài ảnh mẫu.
 
 ### Hoàn, đổi, in lại

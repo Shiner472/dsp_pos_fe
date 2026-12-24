@@ -10,7 +10,6 @@ Dữ liệu lấy từ bản demo Đề xuất 4, dùng khi chưa có API.
 | `employees.ts` | Nhân viên, quyền, PIN | `services/auth.ts` |
 | `payment.ts` | Tài khoản nhận VietQR | `services/payment.ts` |
 | `idleSlides.ts` | Ảnh và chữ quảng cáo lúc chờ | màn khách |
-| `occupiedCounters.ts` | Quầy đang có người làm ở máy khác (dữ liệu mẫu) | bảng chọn quầy |
 | `parkInfo.ts` | Giờ mở cửa, địa chỉ, hotline | màn khách, cẩm nang, bill |
 
 Chỉ `src/services` được import dữ liệu nghiệp vụ ở đây. Khi có API, thay phần thân hàm trong

@@ -18,14 +18,16 @@ import { hasPaidLine, useSellStore } from '../../stores/sell'
 import { toast } from '../../stores/ui'
 import type { PaymentLine } from '../../types'
 import { PaymentRow } from './PaymentRow'
+import { LineRefund, RefundConfirm } from './RefundConfirm'
 
 const HEADINGS = ['#', 'Số tiền', 'Hình thức', 'Khách đưa', 'Thối', 'Xác nhận', 'X']
 
 export function PaymentPanel() {
-  const { items, payment, exchange, pay, reset, confirmRefund } = useSellStore()
+  const { items, payment, exchange, pay, cancelOrder, confirmRefund } = useSellStore()
   const partlyPaid = useSellStore(hasPaidLine)
   const { faulty, faultAccepted } = usePrintStore()
   const [askPrinter, setAskPrinter] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
   const total = cartTotal(items)
   const qty = cartQty(items)
@@ -34,6 +36,10 @@ export function PaymentPanel() {
   const paid = paidAmount(lines)
   const full = lines.length >= MAX_PAYMENT_LINES
   const excess = paid - total
+  const paidLines = lines.filter((line) => line.status === 'OK')
+  // Phần dư lớn hơn tiền mặt đã thu thì phải xóa dòng VietQR, thẻ để hoàn đúng đường
+  const cashPaid = paidAmount(lines.filter((line) => line.method === 'cash'))
+  const cashRefundable = excess > 0 && excess <= cashPaid
   const ready = !!payment && isFullyPaid(lines, total)
   const canPay = total > 0 && (!payment || (allocated < total && !full))
 
@@ -41,13 +47,18 @@ export function PaymentPanel() {
     if (faulty && !faultAccepted) setAskPrinter(true)
     else pay()
   }
-  const cancel = () => {
+  const cancelNow = () => {
     if (exchange) {
       audit('Hủy đơn đổi vé', `Đơn gốc ${exchange.parentId}, không vé nào bị hoàn`)
       toast('Đã hủy đổi vé, không vé nào bị hoàn')
     }
-    reset()
+    setCancelling(false)
+    cancelOrder()
   }
+  const cancel = () => (partlyPaid ? setCancelling(true) : cancelNow())
+  const cancelConfirm = cancelling && partlyPaid && (
+    <RefundConfirm lines={paidLines} onConfirm={cancelNow} onCancel={() => setCancelling(false)} />
+  )
 
   return (
     <div className="flex max-h-[80%] shrink-0 flex-col border-t border-line px-3 pt-2 pb-2.5">
@@ -57,7 +68,7 @@ export function PaymentPanel() {
             <b>Đổi vé của đơn {exchange.parentId}.</b> Trả lại {exchange.tickets.length} vé,{' '}
             {formatMoney(exchange.amount)}.
           </span>
-          <button type="button" disabled={partlyPaid} onClick={cancel} className="btn btn-plain px-3">
+          <button type="button" onClick={cancel} className="btn btn-plain px-3">
             Hủy đổi vé
           </button>
         </Note>
@@ -101,7 +112,7 @@ export function PaymentPanel() {
       )}
 
       {ready ? (
-        <Completed lines={lines} qty={qty} />
+        <Completed lines={lines} qty={qty} onCancel={cancel} cancelConfirm={cancelConfirm} />
       ) : (
         <>
           {payment && (
@@ -131,7 +142,9 @@ export function PaymentPanel() {
                 }`}
               >
                 {excess > 0
-                  ? `Đơn mới thấp hơn số đã thu, trả lại khách ${formatMoney(excess)}.`
+                  ? cashRefundable
+                    ? `Đơn mới thấp hơn số đã thu, trả lại khách ${formatMoney(excess)}.`
+                    : `Dư ${formatMoney(excess)}: xóa dòng VietQR hoặc thẻ để hoàn lại rồi thu lại.`
                   : allocated > total
                   ? `Các dòng vượt tổng đơn ${formatMoney(allocated - total)}, sửa lại số tiền.`
                   : allocated < total
@@ -180,7 +193,7 @@ export function PaymentPanel() {
               {payment ? 'THANH TOÁN · THÊM DÒNG' : 'THANH TOÁN'}
             </button>
           )}
-          {excess > 0 && (
+          {cashRefundable && (
             <button
               type="button"
               onClick={confirmRefund}
@@ -189,11 +202,10 @@ export function PaymentPanel() {
               Đã trả lại khách {formatMoney(excess)}
             </button>
           )}
-          {/* Đã thu tiền thì không hủy đơn được: ẩn nút để nhường chỗ cho đơn hàng */}
-          {!partlyPaid && (
+          {cancelConfirm || (
             <button
               type="button"
-              disabled={!items.length && !exchange}
+              disabled={!items.length && !exchange && !partlyPaid}
               onClick={cancel}
               className="btn btn-danger mt-1.5 w-full shrink-0"
             >
@@ -220,9 +232,20 @@ function paidDetail(lines: PaymentLine[]) {
     : ` (${parts[0]?.[0] ?? ''})`
 }
 
-function Completed({ lines, qty }: { lines: PaymentLine[]; qty: number }) {
+function Completed({
+  lines,
+  qty,
+  onCancel,
+  cancelConfirm,
+}: {
+  lines: PaymentLine[]
+  qty: number
+  onCancel: () => void
+  cancelConfirm: ReactNode
+}) {
   const faulty = usePrintStore((state) => state.faulty)
   const { reset, exchange, finalize } = useSellStore()
+  const [removing, setRemoving] = useState<PaymentLine | null>(null)
   const change = lines.reduce((sum, line) => sum + changeOf(line), 0)
   const finish = () => {
     finalize()
@@ -237,12 +260,20 @@ function Completed({ lines, qty }: { lines: PaymentLine[]; qty: number }) {
       <Note tone="ok">
         <div className="text-[17px] font-extrabold">Đã thu đủ</div>
         {lines.map((line) => (
-          <div key={line.id} className="flex justify-between text-[14px]">
-            <span>
+          <div key={line.id} className="flex items-center gap-2 text-[14px]">
+            <span className="flex-1">
               {methodLabel(line.method, line.staticQr)}
               {line.pendingReconcile && ' (chờ đối soát)'}
             </span>
             <b className="tabular-nums">{formatMoney(line.amount)}</b>
+            <button
+              type="button"
+              onClick={() => setRemoving(line)}
+              aria-label={`Xóa khoản ${methodLabel(line.method, line.staticQr)} ${formatMoney(line.amount)}`}
+              className="flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-500"
+            >
+              <Icon name="close" className="size-4" />
+            </button>
           </div>
         ))}
         {change > 0 && (
@@ -258,6 +289,9 @@ function Completed({ lines, qty }: { lines: PaymentLine[]; qty: number }) {
           </div>
         )}
       </Note>
+      {removing && (
+        <LineRefund key={removing.id} line={removing} onClose={() => setRemoving(null)} />
+      )}
       <button
         type="button"
         onClick={finish}
@@ -266,6 +300,11 @@ function Completed({ lines, qty }: { lines: PaymentLine[]; qty: number }) {
         <Icon name="printer" className="size-6" />
         Hoàn tất & In vé
       </button>
+      {cancelConfirm || (
+        <button type="button" onClick={onCancel} className="btn btn-danger mt-1.5 w-full">
+          Hủy đơn
+        </button>
+      )}
     </div>
   )
 }

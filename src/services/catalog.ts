@@ -1,5 +1,4 @@
 /* Danh mục vé, giá, quầy. Khi có API: thay thân hàm bằng lời gọi axios, giữ nguyên kiểu trả về. */
-import { occupiedCounterIds } from '../data/occupiedCounters'
 import { categories } from '../data/categories'
 import { counterCatalogs, counters, counterZones } from '../data/counters'
 import { products } from '../data/products'
@@ -40,6 +39,3 @@ export async function fetchCounterCatalog(counterId: string): Promise<CounterCat
     products: used.flatMap((category) => sold.filter((p) => p.categoryId === category.id)),
   }
 }
-
-/** Quầy đang có người làm ở máy khác (tạm lấy từ data) */
-export const listOccupiedCounterIds = () => occupiedCounterIds

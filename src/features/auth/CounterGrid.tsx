@@ -1,4 +1,4 @@
-import { listCounters, listOccupiedCounterIds, listZones } from '../../services/catalog'
+import { listCounters, listZones } from '../../services/catalog'
 
 interface CounterGridProps {
   value: string | null
@@ -8,7 +8,6 @@ interface CounterGridProps {
 
 export function CounterGrid({ value, onPick, disabled = false }: CounterGridProps) {
   const counters = listCounters()
-  const occupied = listOccupiedCounterIds()
   return (
     <div className="flex flex-col gap-4">
       {listZones().map((zone) => (
@@ -22,22 +21,18 @@ export function CounterGrid({ value, onPick, disabled = false }: CounterGridProp
               .filter((counter) => counter.zoneId === zone.id)
               .map((counter) => {
                 const picked = counter.id === value
-                // Quầy máy này đang chọn thì không tính là có người khác
-                const busy = !picked && occupied.includes(counter.id)
                 return (
                   <button
                     key={counter.id}
                     type="button"
-                    disabled={disabled || busy}
+                    disabled={disabled}
                     aria-pressed={picked}
                     onClick={() => onPick(counter.id)}
-                    style={busy ? undefined : { background: zone.color }}
-                    className={`min-h-[54px] rounded-xl px-2 text-[15px] leading-tight font-bold active:scale-[0.98] ${
-                      busy ? 'bg-slate-200 text-slate-500' : 'text-white disabled:opacity-45'
-                    } ${picked ? 'ring-4 ring-focus ring-offset-2' : ''}`}
+                    style={{ background: zone.color }}
+                    className={`min-h-[54px] rounded-xl px-2 text-[15px] leading-tight font-bold text-white active:scale-[0.98] disabled:opacity-45 ${
+                      picked ? 'ring-4 ring-focus ring-offset-2' : ''}`}
                   >
                     {counter.name}
-                    {busy && <span className="block text-[11px] font-semibold">Đang có người</span>}
                   </button>
                 )
               })}

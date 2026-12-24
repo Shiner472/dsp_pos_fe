@@ -13,6 +13,7 @@ import { audit } from '../../stores/audit'
 import { useSellStore } from '../../stores/sell'
 import { useUiStore } from '../../stores/ui'
 import type { PaymentLine, TenderMethod } from '../../types'
+import { LineRefund } from './RefundConfirm'
 
 const METHODS: TenderMethod[] = ['cash', 'qr', 'card']
 const CONFIRM_LABEL = { cash: 'Thu tiền', qr: 'Tạo QR', card: 'Cà thẻ' }
@@ -23,7 +24,10 @@ export function PaymentRow({ line, index }: { line: PaymentLine; index: number }
   const editing = line.status === 'EDIT'
   const done = line.status === 'OK'
   const cash = line.method === 'cash'
-  const swipe = useSwipeLeft(() => removeLine(line.id), !done)
+  const [refunding, setRefunding] = useState(false)
+  // Dòng đã thu tiền: hỏi đã trả khách chưa rồi mới xóa
+  const remove = () => (done ? setRefunding(true) : removeLine(line.id))
+  const swipe = useSwipeLeft(remove, true)
   const error = lineError(line, payment?.lines ?? [], cartTotal(items))
   const short = cash && line.given < line.amount
   const blocked = line.method === 'card' && !online
@@ -39,7 +43,7 @@ export function PaymentRow({ line, index }: { line: PaymentLine; index: number }
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
     row.current?.scrollIntoView({ block: 'nearest' })
-  }, [line.status])
+  }, [line.status, refunding])
 
   const change = !cash ? '—' : short ? 'Thiếu' : formatMoney(changeOf(line))
   const doneNote = [
@@ -149,19 +153,20 @@ export function PaymentRow({ line, index }: { line: PaymentLine; index: number }
               Sửa
             </button>
           )}
-          {done ? (
-            <span role="cell" />
-          ) : (
-            <button
-              type="button"
-              onClick={() => removeLine(line.id)}
-              aria-label={`Xóa dòng ${index + 1}`}
-              className="flex h-11 items-center justify-center rounded-lg bg-slate-100 text-slate-500"
-            >
-              <Icon name="close" className="size-4" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={remove}
+            aria-label={`Xóa dòng ${index + 1}`}
+            className="flex h-11 items-center justify-center rounded-lg bg-slate-100 text-slate-500"
+          >
+            <Icon name="close" className="size-4" />
+          </button>
         </div>
+        {refunding && (
+          <div className="px-2">
+            <LineRefund line={line} onClose={() => setRefunding(false)} />
+          </div>
+        )}
         {line.status === 'WAIT' && <Waiting line={line} />}
         {done && doneNote.length > 0 && (
           <p className="pr-2 pl-8 text-[12px] font-bold text-emerald-900">{doneNote.join(', ')}</p>

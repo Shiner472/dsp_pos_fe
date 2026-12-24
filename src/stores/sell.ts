@@ -2,19 +2,22 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
   addLine,
-  allocatedAmount,
   cartTotal,
+  coverSwapped,
   createLine,
   isFullyPaid,
   lineError,
+  methodLabel,
   paidAmount,
   rebalance,
   refundCash,
+  sealBatch,
+  trimBatches,
 } from '../lib/payment'
 import { formatMoney } from '../lib/money'
 import { newId } from '../lib/id'
 import { getCounter } from '../services/catalog'
-import type { CartItem, ExchangeDraft, PaymentLine, Product } from '../types'
+import type { CartItem, ExchangeDraft, PaymentBatch, PaymentLine, Product } from '../types'
 import { audit } from './audit'
 import { useOrderStore } from './orders'
 import { useSessionStore } from './session'
@@ -25,6 +28,8 @@ interface Payment {
   /** Khóa chống ghi trùng đơn */
   id: string
   lines: PaymentLine[]
+  /** Vé của từng đợt thu, để xóa khoản thu thì bỏ đúng vé */
+  batches?: PaymentBatch[]
   /** Có giá trị khi đã thu đủ và đơn đã được ghi */
   orderId: string | null
 }
@@ -44,7 +49,10 @@ interface SellState {
   dismissPriceChange: () => void
   pay: () => void
   updateLine: (id: number, patch: Partial<PaymentLine>) => void
+  /** Chỉ bỏ lần trả này, giữ nguyên vé */
   removeLine: (id: number) => void
+  /** Bỏ cả đợt thu: mọi lần trả của đợt và các vé đợt đó trả cho */
+  removeBatch: (batchId: number) => void
   /** Tiền mặt sang OK ngay, hình thức khác sang WAIT */
   confirmLine: (id: number, staticQr?: boolean) => void
   editLine: (id: number) => void
@@ -52,19 +60,23 @@ interface SellState {
   /** Ghi đơn khi bấm Hoàn tất & In vé và đã thu đủ. Gọi lặp vẫn chỉ ra một đơn. */
   finalize: () => void
   startExchange: (exchange: ExchangeDraft) => void
+  /** Hủy đơn chưa in bill; tiền đã thu phải được xác nhận trả trước khi gọi */
+  cancelOrder: () => void
   reset: () => void
 }
 import { showPaidNotice, toast } from './ui'
 
 const empty = { items: [], payment: null, exchange: null, priceChanged: false }
 
-/** Chỉ khóa giỏ khi đang chờ khách trả; đã thu một phần vẫn thêm, đổi vé được */
+/** Chưa in bill thì sửa giỏ lúc nào cũng được; chỉ khóa khi đơn đã ghi */
 export const isCartLocked = (state: Pick<SellState, 'payment'>) =>
-  !!state.payment &&
-  (state.payment.orderId !== null || state.payment.lines.some((line) => line.status === 'WAIT'))
+  !!state.payment && state.payment.orderId !== null
 
 export const hasPaidLine = (state: Pick<SellState, 'payment'>) =>
   !!state.payment?.lines.some((line) => line.status === 'OK')
+
+const describe = (line: PaymentLine) =>
+  `${formatMoney(line.amount)} (${methodLabel(line.method, line.staticQr)})`
 
 export const useSellStore = create<SellState>()(
   persist(
@@ -73,21 +85,22 @@ export const useSellStore = create<SellState>()(
         const { payment } = get()
         const total = cartTotal(items)
         const paid = payment?.lines.filter((line) => line.status === 'OK') ?? []
-        // Tiền đã vào ngân hàng không trả lại bằng tiền mặt tại quầy
-        const banked = allocatedAmount(paid.filter((line) => line.method !== 'cash'))
-        if (total < banked) {
-          toast(`Đã thu ${formatMoney(banked)} qua VietQR/Thẻ, đơn không được thấp hơn`, 'error')
-          return
-        }
         if (!payment || (!items.length && !paid.length)) {
           set({ items, payment: null })
           return
         }
+        // Đổi vé khi đang chờ QR, cà thẻ: hủy lượt chờ, tạo lại theo số tiền mới
+        const waiting = payment.lines.some((line) => line.status === 'WAIT')
+        if (waiting) toast('Đã hủy mã đang chờ, tạo lại theo số tiền mới')
+        const open = payment.lines.map((line) =>
+          line.status === 'WAIT' ? { ...line, status: 'EDIT' as const, at: null } : line,
+        )
         // Dòng chưa thu không còn gì để thu thì bỏ
-        const lines = rebalance(payment.lines, total).filter(
+        const lines = rebalance(open, total).filter(
           (line) => line.status === 'OK' || line.amount > 0 || line.amountEdited,
         )
-        set({ items, payment: lines.length ? { ...payment, lines } : null })
+        const batches = coverSwapped(lines, trimBatches(payment.batches ?? [], items), items)
+        set({ items, payment: lines.length ? { ...payment, lines, batches } : null })
       }
       const setLines = (map: (lines: PaymentLine[]) => PaymentLine[]) =>
         set(({ payment }) => {
@@ -97,6 +110,13 @@ export const useSellStore = create<SellState>()(
         })
       const patchLine = (id: number, patch: Partial<PaymentLine>) =>
         setLines((lines) => lines.map((line) => (line.id === id ? { ...line, ...patch } : line)))
+      // Gọi sau mỗi lần tiền thay đổi
+      const seal = () => {
+        const { items, payment } = get()
+        if (!payment || payment.orderId) return
+        const sealed = sealBatch(payment.lines, payment.batches ?? [], items)
+        set({ payment: { ...payment, ...sealed } })
+      }
       const lineOf = (id: number) => get().payment?.lines.find((line) => line.id === id)
 
       return {
@@ -166,6 +186,7 @@ export const useSellStore = create<SellState>()(
           audit('Trả lại tiền khi sửa vé', `Trả khách ${formatMoney(excess)} tiền mặt`)
           const lines = refundCash(payment.lines, excess)
           set({ payment: items.length && lines.length ? { ...payment, lines } : null })
+          seal()
         },
         pay: () => {
           const { items, payment } = get()
@@ -182,15 +203,54 @@ export const useSellStore = create<SellState>()(
           if (lineOf(id)?.status === 'EDIT') patchLine(id, patch)
         },
         removeLine: (id) => {
-          if (lineOf(id)?.status !== 'OK') setLines((lines) => lines.filter((l) => l.id !== id))
+          const line = lineOf(id)
+          const { payment } = get()
+          if (!line || !payment) return
+          // Giao diện đã hỏi xác nhận trả tiền trước khi xóa dòng đã thu
+          if (line.status === 'OK') {
+            audit('Xóa dòng đã thu', `Đã trả khách ${describe(line)}`)
+          }
+          // Đợt của lần trả này không còn đủ tiền: giải tán, các lần còn lại gộp vào đợt sau
+          const lines = payment.lines
+            .filter((l) => l.id !== id)
+            .map((l) => (line.batch && l.batch === line.batch ? { ...l, batch: undefined } : l))
+          const batches = (payment.batches ?? []).filter((batch) => batch.id !== line.batch)
+          set({ payment: lines.length ? { ...payment, lines, batches } : null })
+        },
+        removeBatch: (batchId) => {
+          const { items, payment } = get()
+          const batch = payment?.batches?.find((b) => b.id === batchId)
+          if (!payment || payment.orderId || !batch) return
+          const gone = payment.lines.filter((line) => line.batch === batchId)
+          const tickets = items
+            .filter((item) => batch.tickets[item.productId])
+            .map((item) => `${batch.tickets[item.productId]} ${item.name}`)
+          audit(
+            'Bỏ đợt thu và vé',
+            `Đã trả khách ${gone.map(describe).join(', ')} · bỏ ${tickets.join(', ')}`,
+          )
+          set({
+            payment: {
+              ...payment,
+              lines: payment.lines.filter((line) => line.batch !== batchId),
+              batches: payment.batches?.filter((b) => b.id !== batchId),
+            },
+          })
+          setItems(
+            items
+              .map((item) => ({ ...item, qty: item.qty - (batch.tickets[item.productId] ?? 0) }))
+              .filter((item) => item.qty > 0),
+          )
         },
         confirmLine: (id, staticQr = false) => {
           const line = lineOf(id)
           const lines = get().payment?.lines ?? []
           if (line?.status !== 'EDIT' || lineError(line, lines, cartTotal(get().items))) return
           const at = new Date().toISOString()
-          if (line.method === 'cash') patchLine(id, { status: 'OK', at })
-          else {
+          if (line.method === 'cash') {
+            patchLine(id, { status: 'OK', at })
+            seal()
+          } else {
             patchLine(id, {
               status: 'WAIT',
               at,
@@ -207,6 +267,7 @@ export const useSellStore = create<SellState>()(
           if (line?.status !== 'WAIT') return
           const at = new Date().toISOString()
           patchLine(id, { ...result, status: 'OK', at })
+          seal()
           if (line.method === 'qr') {
             showPaidNotice({
               amount: line.amount,
@@ -245,6 +306,13 @@ export const useSellStore = create<SellState>()(
         },
 
         startExchange: (exchange) => set({ ...empty, exchange }),
+        cancelOrder: () => {
+          const paid = get().payment?.lines.filter((line) => line.status === 'OK') ?? []
+          if (paid.length) {
+            audit('Hủy đơn đã thu tiền', `Đã trả khách ${paid.map(describe).join(', ')}`)
+          }
+          set(empty)
+        },
         reset: () => set(empty),
       }
     },

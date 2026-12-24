@@ -1,4 +1,4 @@
-import type { CartItem, PaymentLine, Tender, TenderMethod } from '../types'
+import type { CartItem, PaymentBatch, PaymentLine, Tender, TenderMethod } from '../types'
 
 export const MAX_PAYMENT_LINES = 5
 
@@ -65,6 +65,65 @@ export function refundCash(lines: PaymentLine[], excess: number) {
     })
     .reverse()
     .filter((line) => line.amount > 0)
+}
+
+/** Vé trong giỏ chưa thuộc đợt thu nào */
+function uncovered(items: CartItem[], batches: PaymentBatch[]) {
+  return items
+    .map((item) => ({
+      item,
+      qty: item.qty - batches.reduce((sum, b) => sum + (b.tickets[item.productId] ?? 0), 0),
+    }))
+    .filter(({ qty }) => qty > 0)
+}
+
+/** Giỏ bớt vé thì các đợt thu cũng bớt, đợt sau bớt trước */
+export function trimBatches(batches: PaymentBatch[], items: CartItem[]) {
+  const left = new Map(items.map((item) => [item.productId, item.qty]))
+  return batches.map((batch) => {
+    const tickets: Record<string, number> = {}
+    for (const [productId, qty] of Object.entries(batch.tickets)) {
+      const keep = Math.min(qty, left.get(productId) ?? 0)
+      if (keep > 0) tickets[productId] = keep
+      left.set(productId, (left.get(productId) ?? 0) - keep)
+    }
+    return { ...batch, tickets }
+  })
+}
+
+/** Vừa thu đủ: các lần trả chưa thuộc đợt nào gộp thành một đợt cho những vé còn lại */
+export function sealBatch(lines: PaymentLine[], batches: PaymentBatch[], items: CartItem[]) {
+  const fresh = (line: PaymentLine) => line.status === 'OK' && !line.batch
+  if (!isFullyPaid(lines, cartTotal(items)) || !lines.some(fresh)) return { lines, batches }
+  const id = Math.max(0, ...batches.map((batch) => batch.id)) + 1
+  const tickets = Object.fromEntries(
+    uncovered(items, batches).map(({ item, qty }) => [item.productId, qty]),
+  )
+  return {
+    lines: lines.map((line) => (fresh(line) ? { ...line, batch: id } : line)),
+    batches: [...batches, { id, tickets }],
+  }
+}
+
+/** Đổi vé ngang giá (không thu thêm): vé mới thuộc đợt đang dư tiền nhiều nhất */
+export function coverSwapped(lines: PaymentLine[], batches: PaymentBatch[], items: CartItem[]) {
+  const loose = uncovered(items, batches)
+  const hasFresh = lines.some((line) => line.status === 'OK' && !line.batch)
+  if (!batches.length || hasFresh || !loose.length || !isFullyPaid(lines, cartTotal(items))) {
+    return batches
+  }
+  const prices = new Map(items.map((item) => [item.productId, item.price]))
+  const next = batches.map((batch) => ({ ...batch, tickets: { ...batch.tickets } }))
+  const spare = (batch: PaymentBatch) =>
+    allocatedAmount(lines.filter((line) => line.batch === batch.id)) -
+    Object.entries(batch.tickets).reduce((sum, [id, qty]) => sum + (prices.get(id) ?? 0) * qty, 0)
+  for (const { item, qty } of loose) {
+    for (let n = 0; n < qty; n++) {
+      const target = next.reduce((best, batch) => (spare(batch) > spare(best) ? batch : best))
+      target.tickets[item.productId] = (target.tickets[item.productId] ?? 0) + 1
+    }
+  }
+  return next
 }
 
 /** Lý do dòng chưa xác nhận được, null là hợp lệ */

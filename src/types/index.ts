@@ -87,6 +87,8 @@ export interface PaymentLine extends Omit<Tender, 'at'> {
   /** Nhân viên đã tự sửa số tiền: không tự chia lại */
   amountEdited: boolean
   givenEdited: boolean
+  /** Đợt thu đã đủ tiền mà lần trả này thuộc về */
+  batch?: number
 }
 
 export interface CartItem {
@@ -205,4 +207,10 @@ export interface PrintJob {
   /** Mã đơn hoặc mã ca, tùy kind */
   refId: string
   ticketCodes?: string[]
+}
+
+/** Một đợt thu đủ tiền: những vé đợt đó trả cho, theo mã vé */
+export interface PaymentBatch {
+  id: number
+  tickets: Record<string, number>
 }

@@ -198,9 +198,6 @@ export function OrderDialog({ order, onOpen, onClose }: OrderDialogProps) {
             <Pair label="Thời gian" value={when} />
             <Pair label="Đồng bộ" value={sync} />
           </Block>
-          <Block title="HÓA ĐƠN VAT">
-            <div className="text-[13px] text-slate-400">Không yêu cầu xuất hóa đơn VAT</div>
-          </Block>
         </div>
       </div>
     </div>
