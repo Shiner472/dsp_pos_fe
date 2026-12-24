@@ -18,5 +18,5 @@ export const employees: EmployeeRecord[] = [
   { code: 'NV0107', name: 'Nguyễn Thanh Hùng', role: 'cashier', permissions: cashier, pin: '1234' },
   { code: 'NV0112', name: 'Trần Thị Mai', role: 'cashier', permissions: cashier, pin: '2468' },
   { code: 'NV0125', name: 'Lê Minh Khoa', role: 'cashier', permissions: cashier, pin: '1357' },
-  { code: 'QL01', name: 'Phạm Quốc Huy', role: 'lead', permissions: lead, pin: '9999' },
+  { code: 'TC01', name: 'Phạm Quốc Huy', role: 'lead', permissions: lead, pin: '9999' },
 ]

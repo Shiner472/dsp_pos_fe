@@ -3,24 +3,27 @@ import { useLocation, useNavigate } from 'react-router'
 import logo from '../assets/logo.png'
 import { FullscreenButton } from '../components/FullscreenButton'
 import { Icon } from '../components/Icon'
+import { PinDialog } from '../components/PinDialog'
 import { HandbookDialog } from '../features/settings/HandbookDialog'
 import { DisplayMenu, PrinterMenu, PrintQueueMenu, SettingsMenu, SyncMenu } from './HeaderMenus'
 import { formatTime } from '../lib/time'
 import { getCounter } from '../services/catalog'
 import { logout, useSessionStore } from '../stores/session'
+import { audit } from '../stores/audit'
 import { useShiftStore } from '../stores/shift'
 import { useUiStore } from '../stores/ui'
 
 export function Header() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { employee, forceCloser } = useSessionStore()
+  const { employee, forceCloser, supervisor } = useSessionStore()
   const shift = useShiftStore((state) => state.current)
   const online = useUiStore((state) => state.online)
   const [handbook, setHandbook] = useState(false)
+  const [calling, setCalling] = useState(false)
   if (!employee || !shift) return null
 
-  const isLead = employee.role === 'lead'
+  const isLead = employee.role === 'lead' || !!supervisor
   const nav = forceCloser
     ? [{ to: '/close', label: 'Chốt ca' }]
     : [
@@ -65,6 +68,16 @@ export function Header() {
           )
         })}
       </nav>
+      {!isLead && !forceCloser && (
+        <button
+          type="button"
+          onClick={() => setCalling(true)}
+          className="ml-1 flex h-11 shrink-0 items-center gap-1.5 rounded-xl border-2 border-white/60 px-2.5 text-[14px] font-bold whitespace-nowrap"
+        >
+          <Icon name="lock" className="size-4" />
+          Trưởng ca
+        </button>
+      )}
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <button
           type="button"
@@ -107,6 +120,20 @@ export function Header() {
         </button>
       </div>
       {handbook && <HandbookDialog onClose={() => setHandbook(false)} />}
+      {calling && (
+        <PinDialog
+          title="Trưởng ca vào can thiệp"
+          permission="pos.approve"
+          info="Được xem Giao dịch ca, Báo cáo và hoàn, đổi vé. Ca và tiền vẫn của thu ngân."
+          onClose={() => setCalling(false)}
+          onApproved={(lead) => {
+            useSessionStore.setState({ supervisor: lead })
+            audit('Trưởng ca vào can thiệp', `Ca của ${employee.name}`)
+            setCalling(false)
+            navigate('/orders')
+          }}
+        />
+      )}
     </header>
   )
 }

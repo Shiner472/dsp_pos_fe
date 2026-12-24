@@ -239,12 +239,13 @@ Không hiện thông tin nội bộ trên màn này (PIN, doanh thu, lỗi máy 
 
 ### Hoàn, đổi, in lại
 - Bill gốc không bị sửa. Hoàn tạo bill hoàn `<mã gốc>/<số>`, tiền trả theo hình thức đã thu.
-- Đổi vé: chọn vé trả lại, quản lý duyệt, bán vé mới. Bill hoàn và bill bổ sung chỉ được ghi khi đơn mới hoàn tất; hủy giữa chừng thì không vé nào bị hoàn.
+- Đổi vé: chọn vé trả lại, trưởng ca duyệt, bán vé mới. Bill hoàn và bill bổ sung chỉ được ghi khi đơn mới hoàn tất; hủy giữa chừng thì không vé nào bị hoàn.
 - Vé đã quét ở cổng hoặc đã hoàn thì không hoàn, không đổi, không in lại.
 - In lại miễn phí 1 lần mỗi vé, từ lần sau cần duyệt. Vé ghi "In lại lần n".
 
 ### Quyền
-- Thu ngân thấy Bán vé, Chốt ca. **Trưởng ca** thấy thêm Giao dịch ca, Báo cáo.
+- Thu ngân thấy Bán vé, Chốt ca. **Trưởng ca** thấy thêm Giao dịch ca, Báo cáo. Vai trò này gọi là Trưởng ca (mã TC…), không dùng "quản lý".
+- **Trưởng ca vào can thiệp**: nút "Trưởng ca" trên header của thu ngân, nhập PIN có quyền `pos.approve` thì mở Giao dịch ca, Báo cáo ngay trên ca đang mở (`supervisor` trong `stores/session.ts`). Ca, tiền vẫn của thu ngân; hoàn, đổi vé vẫn duyệt PIN như cũ. Dải vàng có nút Thoát; khóa màn hình, đăng xuất cũng thoát. Nhật ký ghi lúc vào, ra và gắn tên trưởng ca vào các việc trong lúc đó.
 - Quyền có tên: `pos.approve`, `pos.shift.close`, `pos.shift.close.self`, `pos.data_transfer`, `pos.terminal.setup`.
 - Cần PIN người duyệt: hoàn, đổi, in lại từ lần 2, sửa giá, mở két ngoài bán hàng, chênh lệch két.
 - Các thao tác trên đều ghi nhật ký: ai làm, ai duyệt, lý do, thời điểm. Nhật ký chỉ xem, không sửa hay xóa.

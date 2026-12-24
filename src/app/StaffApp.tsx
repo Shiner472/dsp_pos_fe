@@ -11,6 +11,7 @@ import { useShiftStore } from '../stores/shift'
 import { useTerminalStore } from '../stores/terminal'
 import { Header } from './Header'
 import { OfflineBanner } from './OfflineBanner'
+import { SupervisorBanner } from './SupervisorBanner'
 import { useBackground } from './useBackground'
 
 export function StaffApp() {
@@ -43,6 +44,7 @@ function Screen() {
     <>
       <Header />
       <OfflineBanner />
+      <SupervisorBanner />
       <main className="flex min-h-0 flex-1">
         <Outlet />
       </main>

@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { newId } from '../lib/id'
 import type { ClosedShift, Shift, StaffRef } from '../types'
 import { useOrderStore } from './orders'
-import { localJson } from './storage'
+import { localJson, renameLead } from './storage'
 
 interface ShiftState {
   current: Shift | null
@@ -14,6 +14,12 @@ export const useShiftStore = create<ShiftState>()(
   persist(() => ({ current: null, closed: [] }) as ShiftState, {
     name: 'dsp.shift',
     storage: localJson(),
+    version: 1,
+    migrate: (saved) => {
+      const state = saved as ShiftState
+      const { current } = state
+      return { ...state, current: current && { ...current, cashier: renameLead(current.cashier) } }
+    },
   }),
 )
 

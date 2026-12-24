@@ -32,7 +32,7 @@ const BUTTON = 'btn text-white'
 
 export function ReportsPage() {
   const orders = useOrderStore((state) => state.orders)
-  const employee = useSessionStore((state) => state.employee)
+  const employee = useSessionStore((state) => state.supervisor ?? state.employee)
   const counterId = useTerminalStore((state) => state.counterId) ?? ''
   const isGate = getZone(getCounter(counterId)?.zoneId)?.isGate
   // Chỉ xem dữ liệu của khu có quầy đang chọn

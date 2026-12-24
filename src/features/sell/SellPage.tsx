@@ -104,7 +104,7 @@ export function SellPage() {
         ) : products.length === 0 ? (
           <Empty
             title="Quầy chưa được cấu hình loại vé"
-            text="Liên hệ quản lý để chọn loại vé bán tại quầy này."
+            text="Liên hệ trưởng ca để chọn loại vé bán tại quầy này."
           />
         ) : (
           // Thẻ giữ cỡ, chỗ rộng thêm thì thêm vé mỗi hàng (1024px: 3 vé, thu gọn cột loại vé: 4 vé)

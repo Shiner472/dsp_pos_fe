@@ -17,3 +17,6 @@ const guard = (getStorage: () => Storage): StateStorage => ({
 
 export const localJson = <T>() => createJSONStorage<T>(() => guard(() => localStorage))
 export const sessionJson = <T>() => createJSONStorage<T>(() => guard(() => sessionStorage))
+
+export const renameLead = <T extends { code: string }>(staff: T): T =>
+  staff.code === 'QL01' ? { ...staff, code: 'TC01' } : staff

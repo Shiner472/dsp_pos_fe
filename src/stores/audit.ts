@@ -18,7 +18,7 @@ export function audit(
   detail: string,
   options: { reason?: string; approver?: StaffRef | null } = {},
 ) {
-  const { employee } = useSessionStore.getState()
+  const { employee, supervisor } = useSessionStore.getState()
   const entry: AuditEntry = {
     id: newId(),
     at: new Date().toISOString(),
@@ -26,7 +26,8 @@ export function audit(
     detail,
     reason: options.reason ?? '',
     actor: ref(employee),
-    approver: ref(options.approver),
+    // Việc làm trong lúc trưởng ca can thiệp đều ghi tên trưởng ca
+    approver: ref(options.approver ?? supervisor),
   }
   useAuditStore.setState((state) => ({ entries: [...state.entries, entry] }))
 }
