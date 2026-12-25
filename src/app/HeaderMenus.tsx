@@ -9,6 +9,8 @@ import { closeCustomerDisplay, openCustomerDisplay } from '../services/display'
 import { flushQueue, isServerConfigured } from '../services/sync'
 import { audit } from '../stores/audit'
 import { useOrderStore } from '../stores/orders'
+import { PrinterPicker } from '../features/printing/PrinterPicker'
+import { PRINTER_LINK_LABELS, isPrinterDown, printerBridge } from '../services/printer'
 import { printMakeup, setJobStatus, setPrinterFaulty, usePrintStore } from '../stores/print'
 import { lockScreen } from '../stores/session'
 import { useTerminalStore } from '../stores/terminal'
@@ -174,12 +176,14 @@ export function PrintQueueMenu() {
 export function PrinterMenu() {
   const { faulty, jobs } = usePrintStore()
   const makeup = jobs.filter((job) => job.status === 'makeup').length
+  const link = useUiStore((state) => state.printerLink)
+  const down = link !== null && isPrinterDown(link)
   return (
     <Popover
       icon="printer"
-      label={faulty ? 'Máy in đang hỏng' : 'Máy in hoạt động'}
-      tone={faulty ? 'error' : 'ok'}
-      badge={faulty ? '!' : undefined}
+      label={faulty ? 'Máy in đang hỏng' : down ? PRINTER_LINK_LABELS[link] : 'Máy in hoạt động'}
+      tone={faulty || down ? 'error' : 'ok'}
+      badge={faulty || down ? '!' : undefined}
     >
       {() => (
         <>
@@ -187,8 +191,15 @@ export function PrinterMenu() {
           <p className="text-[14px]">
             {faulty
               ? 'Đang báo hỏng. Vé bán lúc này vào hàng chờ In bù.'
-              : 'Đang in qua máy in mặc định của Windows.'}
+              : printerBridge()
+                ? 'Chọn máy in vé của quầy này.'
+                : 'Đang in qua máy in mặc định của Windows.'}
           </p>
+          {printerBridge() && (
+            <div className="mt-2">
+              <PrinterPicker />
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setPrinterFaulty(!faulty)}

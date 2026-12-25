@@ -1,7 +1,6 @@
 export type CategoryId =
   | 'gate'
   | 'xedien'
-  | 'bangdang'
   | 'thuycung'
   | 'package'
   | 'combo'

@@ -4,6 +4,7 @@ import { newId } from '../lib/id'
 import type { PrintJob } from '../types'
 import { audit } from './audit'
 import { localJson } from './storage'
+import { toast } from './ui'
 
 const KEEP_FINISHED = 10
 
@@ -56,6 +57,11 @@ export function enqueuePrint(job: Pick<PrintJob, 'kind' | 'label' | 'refId' | 't
     const index = priority ? jobs.findIndex((j) => j.status === 'waiting' && !j.priority) : -1
     return index < 0 ? [...jobs, item] : [...jobs.slice(0, index), item, ...jobs.slice(index)]
   })
+}
+
+export function printTestPage() {
+  enqueuePrint({ kind: 'test', label: 'Trang in thử', refId: '' })
+  toast('Đã đưa trang in thử vào hàng chờ')
 }
 
 export function printMakeup() {

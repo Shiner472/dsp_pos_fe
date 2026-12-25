@@ -16,6 +16,8 @@ interface TerminalState {
   telex: boolean
   paperWidth: 80 | 58
   categoryRailOpen: boolean
+  /** Máy in vé đã chọn (bản .exe), null: in qua hộp thoại */
+  printerName: string | null
   /** Vị trí thẻ vé và loại vé, lưu theo quầy */
   arrangements: Record<string, Arrangement>
   pinFails: number
@@ -34,6 +36,7 @@ export const useTerminalStore = create<TerminalState>()(
       telex: true,
       paperWidth: 80,
       categoryRailOpen: false,
+      printerName: null,
       arrangements: {},
       pinFails: 0,
       loginLockedUntil: null,

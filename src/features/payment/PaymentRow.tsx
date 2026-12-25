@@ -47,7 +47,7 @@ export function PaymentRow({ line, index }: { line: PaymentLine; index: number }
 
   const change = !cash ? '—' : short ? 'Thiếu' : formatMoney(changeOf(line))
   const doneNote = [
-    line.approvalCode && `Mã chuẩn chi ${line.approvalCode}`,
+    line.approvalCode && `Chuẩn chi ${line.approvalCode}`,
     line.pendingReconcile && 'Chờ đối soát',
   ].filter(Boolean)
 
@@ -100,9 +100,15 @@ export function PaymentRow({ line, index }: { line: PaymentLine; index: number }
               ))}
             </select>
           ) : (
-            <b role="cell" className="text-[13px]">
-              {methodLabel(line.method, line.staticQr)}
-            </b>
+            // Ghi chú đặt nổi bên dưới để tên hình thức vẫn thẳng hàng với các cột khác
+            <span role="cell" className="relative text-center">
+              <b className="text-[13px]">{methodLabel(line.method, line.staticQr)}</b>
+              {done && doneNote.length > 0 && (
+                <span className="absolute top-full left-1/2 -translate-x-1/2 text-[11px] leading-none font-bold whitespace-nowrap text-emerald-900">
+                  {doneNote.join(', ')}
+                </span>
+              )}
+            </span>
           )}
           {!cash ? (
             <span role="cell" className="text-center text-slate-400">
@@ -168,9 +174,6 @@ export function PaymentRow({ line, index }: { line: PaymentLine; index: number }
           </div>
         )}
         {line.status === 'WAIT' && <Waiting line={line} />}
-        {done && doneNote.length > 0 && (
-          <p className="pr-2 pl-8 text-[12px] font-bold text-emerald-900">{doneNote.join(', ')}</p>
-        )}
       </div>
     </div>
   )

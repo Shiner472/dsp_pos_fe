@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { PrinterLink } from '../services/printer'
 
 export type ToastTone = 'info' | 'error'
 
@@ -15,6 +16,8 @@ interface UiState {
   /** Thẻ báo vừa thu được tiền VietQR */
   paidNotice: PaidNotice | null
   customerDisplay: boolean
+  /** Trạng thái máy in đã chọn, null khi chưa chọn hoặc chưa kiểm tra */
+  printerLink: PrinterLink | null
 }
 
 export const useUiStore = create<UiState>()(() => ({
@@ -22,6 +25,7 @@ export const useUiStore = create<UiState>()(() => ({
   paidNotice: null,
   online: navigator.onLine,
   customerDisplay: false,
+  printerLink: null,
 }))
 
 let nextId = 1

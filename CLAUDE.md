@@ -111,11 +111,11 @@ Màu nhóm vé (dải trái của thẻ và chấm ở cột Loại vé):
 |---|---|---|---|
 | Vé cổng | `#C026D3` | Vé thể dục | `#EA580C` |
 | Vé trọn gói | `#0891B2` | Trò chơi cảm giác mạnh | `#EF4444` |
-| Vé Combo | `#CA8A04` | Trò chơi tương tác & công nghệ | `#1D4ED8` |
+| Vé Combo | `#CA8A04` | Tương tác ảo | `#1D4ED8` |
 | Phụ thu | `#6B7228` | Trò chơi thiếu nhi | `#EC4899` |
-| Vé Combo Liên thông | `#16A34A` | Tham quan & thư giãn | `#0F766E` |
+| Vé Combo Liên thông | `#16A34A` | Giải trí (gồm vé Băng Đăng) | `#0F766E` |
 | Vé xe điện | `#7C3AED` | Dịch vụ, trải nghiệm & phụ thu | `#65A30D` |
-| Vé Băng Đăng | `#4F46E5` | Vé Happy Kids | `#DB2777` |
+| Vé Happy Kids | `#DB2777` | | |
 | Vé Thủy Cung | `#0E7490` | | |
 
 Khai báo màu thành token trong `@theme` của Tailwind, không viết mã màu rải rác.
@@ -140,10 +140,10 @@ Thanh toán là bảng 7 cột như demo, mỗi lần trả một hàng: #, Số
 Không có cuộn ngang ở bất kỳ màn nào.
 
 **Thẻ vé**
-- Nền sáng cùng tông nhóm, dải màu 6px bên trái, không họa tiết.
+- Góc vuông, phủ kín màu nhạt cùng tông nhóm, chữ đen; không dải màu bên trái, không gradient, không họa tiết.
 - Tên 16px đậm, hiện đủ, không cắt "…". Tên dài thì giảm cỡ chữ, thấp nhất 12px.
 - Giá 20px đậm, góc dưới phải.
-- Đã chọn: viền đậm màu nhóm và nhãn `×n` ở góc trên phải.
+- Đã chọn: nền đậm hơn, viền 3px màu nhóm và nhãn `×n` ở góc trên phải.
 - Chạm thẻ là thêm 1 vé.
 
 **Dòng vé trong đơn**: nút −/+, nút xóa, vuốt trái cũng xóa. Chạm vào đơn giá để sửa giá (nhập giá mới, lý do, PIN người duyệt).
@@ -209,7 +209,8 @@ Không hiện thông tin nội bộ trên màn này (PIN, doanh thu, lỗi máy 
 - Danh mục vé, giá, quyền lấy từ POS server và được lưu sẵn trên máy.
 
 ### In vé
-- Mỗi vé một mã QR; một đơn in một bill và từng vé. Khổ 80mm hoặc 58mm.
+
+- Bản `.exe` (vỏ Electron, có `window.posPrinter`, xem `services/printer.ts`): chọn máy in ở menu máy in hoặc Cài đặt, hỏi Windows trạng thái kết nối định kỳ, in thử, và in thẳng không hiện hộp thoại. Máy in mất kết nối thì việc in báo Lỗi để Thử lại. Bản web hoặc chưa chọn máy in thì in qua hộp thoại của trình duyệt. Hết giấy tùy driver có báo hay không, nên vẫn giữ nút báo hỏng.- Mỗi vé một mã QR; một đơn in một bill và từng vé. Khổ 80mm hoặc 58mm.
 - In nền qua hàng chờ, bill mới được ưu tiên. In lỗi thì có "Thử lại".
 - Máy in chưa sẵn sàng: cảnh báo trước khi thanh toán. Nếu vẫn bán thì vé vào hàng chờ **In bù**, và không được ghi là "Đang in".
 - Số vé: `P` + máy (3 số) + `yyMMdd` + số thứ tự trong ngày (5 số) + số kiểm tra `(máy × stt) % 10`.
@@ -263,7 +264,7 @@ Không hiện thông tin nội bộ trên màn này (PIN, doanh thu, lỗi máy 
 
 Hỏi lại trước khi tự quyết:
 - API của POS server: địa chỉ, xác thực, định dạng dữ liệu.
-- Cách lưu đơn offline lâu dài (hiện tạm dùng `localStorage`) và cách điều khiển máy in, két tiền (hiện in qua trình duyệt, két mở bằng chìa).
+- Cách lưu đơn offline lâu dài (hiện tạm dùng `localStorage`) và cách điều khiển máy in, két tiền (bản web in qua trình duyệt, bản .exe in qua driver Windows, két mở bằng chìa).
 - Màn khách trên máy khác (hiện hai cửa sổ cùng trình duyệt, nối bằng `BroadcastChannel`).
 - Giảm giá trên tổng đơn và hủy đơn đã bán: mã demo có hộp thoại nhưng giao diện Đề xuất 4 không có nút mở.
 - Phạm vi giai đoạn đầu. Demo còn có App Giám đốc, thẻ thành viên, vòng tay và hóa đơn VAT.

@@ -51,7 +51,7 @@ export function Toasts() {
           return (
             <div
               key={id}
-              className={`flex min-h-14 animate-pop items-center gap-3 rounded-2xl py-2 pr-2 pl-3 shadow-2xl border-2 bg-white text-ink border-l-[8px] ${error ? 'border-danger' : 'border-emerald-600'}`}
+              className={`flex min-h-14 animate-pop items-center gap-3 rounded-2xl py-2 pr-2 pl-3 shadow-2xl border-2 bg-white text-ink ${error ? 'border-danger' : 'border-emerald-600'}`}
             >
               <span
                 className={`flex size-10 shrink-0 items-center justify-center rounded-full ${error ? 'bg-rose-100 text-danger' : 'bg-emerald-100 text-emerald-700'}`}

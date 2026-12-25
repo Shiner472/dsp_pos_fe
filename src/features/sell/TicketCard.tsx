@@ -78,11 +78,7 @@ export function TicketCard({
         disabled={disabled}
         onClick={onTap}
         style={{ '--cat': color } as CSSProperties}
-        className={`flex h-[112px] w-full flex-col overflow-hidden rounded-xl border-l-6 border-(--cat) py-1.5 pr-1.5 pl-1.5 text-left transition-transform active:scale-[0.98] disabled:opacity-55 ${
-          qty > 0
-            ? 'bg-[color-mix(in_srgb,var(--cat)_16%,white)] shadow-[inset_-2px_0_var(--cat),inset_0_2px_var(--cat),inset_0_-2px_var(--cat)]'
-            : 'bg-[color-mix(in_srgb,var(--cat)_7%,white)] shadow-[inset_-1px_0_color-mix(in_srgb,var(--cat)_25%,white),inset_0_1px_color-mix(in_srgb,var(--cat)_25%,white),inset_0_-1px_color-mix(in_srgb,var(--cat)_25%,white)]'
-        } ${arrange ? `cursor-grab touch-pan-y active:scale-100 ${ARRANGE_STYLES[arrange.state]}` : ''}`}
+        className={`flex h-[112px] w-full flex-col overflow-hidden rounded-none py-1.5 pr-1.5 pl-2 text-left transition-transform active:scale-[0.98] disabled:opacity-55 ${qty > 0 ? 'bg-[color-mix(in_srgb,var(--cat)_36%,white)] shadow-[inset_0_0_0_3px_var(--cat)]' : 'bg-[color-mix(in_srgb,var(--cat)_20%,white)]'} ${arrange ? `cursor-grab touch-pan-y active:scale-100 ${ARRANGE_STYLES[arrange.state]}` : ''}`}
       >
         <div ref={box} className="flex min-h-0 w-full flex-1 items-center">
           <span ref={title} className="block w-full leading-[1.12] font-bold">
@@ -99,7 +95,7 @@ export function TicketCard({
       </button>
       {hasBadge && (
         <span
-          className="absolute top-0 right-0 rounded-tr-xl rounded-bl-xl px-1.5 text-[13px] font-extrabold text-white"
+          className="absolute top-0 right-0 px-1.5 text-[13px] font-extrabold text-white"
           style={{ background: color }}
         >
           ×{qty}

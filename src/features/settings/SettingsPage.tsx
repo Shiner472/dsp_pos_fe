@@ -1,3 +1,6 @@
+import { printTestPage } from '../../stores/print'
+import { PrinterPicker } from '../printing/PrinterPicker'
+import { printerBridge } from '../../services/printer'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
@@ -9,7 +12,6 @@ import { openCustomerDisplay } from '../../services/display'
 import { isBankConfigured } from '../../services/payment'
 import { flushQueue, isServerConfigured } from '../../services/sync'
 import { useOrderStore } from '../../stores/orders'
-import { enqueuePrint } from '../../stores/print'
 import { useTerminalStore } from '../../stores/terminal'
 import { toast, useUiStore } from '../../stores/ui'
 
@@ -86,11 +88,19 @@ function DeviceTab() {
         checked={telex}
         onChange={(value) => useTerminalStore.setState({ telex: value })}
       />
+      {printerBridge() && (
+        <div className="py-3">
+          <b className="text-[15px]">Máy in vé</b>
+          <div className="mt-1">
+            <PrinterPicker />
+          </div>
+        </div>
+      )}
       <div className="flex items-center gap-2 py-3">
         <div className="flex-1">
           <b className="text-[15px]">Khổ giấy in vé</b>
           <div className="text-[13px] text-muted">
-            Chọn đúng khổ của máy in mặc định trong Windows
+            Chọn đúng khổ giấy của máy in vé
           </div>
         </div>
         {([80, 58] as const).map((width) => (
@@ -104,17 +114,12 @@ function DeviceTab() {
             {width} mm
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => {
-            enqueuePrint({ kind: 'test', label: 'Trang in thử', refId: '' })
-            toast('Đã đưa trang in thử vào hàng chờ')
-          }}
-          className="btn btn-plain"
-        >
-          <Icon name="printer" />
-          In thử
-        </button>
+        {!printerBridge() && (
+          <button type="button" onClick={printTestPage} className="btn btn-plain">
+            <Icon name="printer" />
+            In thử
+          </button>
+        )}
       </div>
       <div className="flex items-center gap-2 py-3">
         <div className="flex-1">
